@@ -1,0 +1,58 @@
+services:
+  mysql-server:
+    image: mysql:8.0
+    container_name: zabbix-mysql
+    environment:
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pwd
+      MYSQL_ROOT_PASSWORD: root_pwd
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:alpine-7.0-latest
+    container_name: zabbix-server
+    environment:
+      DB_SERVER_HOST: mysql-server
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pwd
+    ports:
+      - "10051:10051"
+    depends_on:
+      - mysql-server
+    restart: unless-stopped
+
+  zabbix-web:
+    image: zabbix/zabbix-web-apache-mysql:alpine-7.0-latest
+    container_name: zabbix-web
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: mysql-server
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pwd
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mysql-server
+      - zabbix-server
+    restart: unless-stopped
+
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:alpine-7.0-latest
+    container_name: zabbix-agent2
+    network_mode: host
+    privileged: true
+    pid: host
+    entrypoint: ["/usr/sbin/zabbix_agent2", "-f", "-c", "/etc/zabbix/zabbix_agent2.conf"]
+    volumes:
+      - /sys:/sys:ro
+      - /proc:/proc:ro
+      - ./zabbix_agent2.conf:/etc/zabbix/zabbix_agent2.conf:ro
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
